@@ -5,8 +5,50 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <title>Chess Society Bot</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <script src="https://telegram.org/js/telegram-web-app.js">
+function closeGameOverModal() {
+  document.getElementById("gameOverModal").classList.remove("open");
+}
+function handleGameOver() {
+  const isMate = game.in_checkmate();
+  const won = isMate && game.turn() === 'b';
+  const prev = ratings.rapid;
+  const delta = calcDelta(prev, won);
+  ratings.rapid = Math.max(0, prev + delta);
+  ratings.games++;
+  localStorage.setItem("cs_pro_r", JSON.stringify(ratings));
+  renderRatings();
+  const title = isMate ? (won ? "Checkmate — You Win!" : "Checkmate — You Lost") : "Draw / Game Over";
+  document.getElementById("goTitle").textContent = title;
+  document.getElementById("goSubtitle").textContent = `Moves: ${game.history().length} • Rating: ${prev} → ${ratings.rapid} (${delta >= 0 ? "+" : ""}${delta})`;
+  document.getElementById("goStats").innerHTML = `<b>PGN:</b><br>${game.pgn() || "No moves"}`;
+  document.getElementById("gameOverModal").classList.add("open");
+  tg?.sendData?.(JSON.stringify({ action:"game_over", fen:game.fen(), pgn:game.pgn(), moves:game.history().length, ratings }));
+}
+
+</script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js">
+function closeGameOverModal() {
+  document.getElementById("gameOverModal").classList.remove("open");
+}
+function handleGameOver() {
+  const isMate = game.in_checkmate();
+  const won = isMate && game.turn() === 'b';
+  const prev = ratings.rapid;
+  const delta = calcDelta(prev, won);
+  ratings.rapid = Math.max(0, prev + delta);
+  ratings.games++;
+  localStorage.setItem("cs_pro_r", JSON.stringify(ratings));
+  renderRatings();
+  const title = isMate ? (won ? "Checkmate — You Win!" : "Checkmate — You Lost") : "Draw / Game Over";
+  document.getElementById("goTitle").textContent = title;
+  document.getElementById("goSubtitle").textContent = `Moves: ${game.history().length} • Rating: ${prev} → ${ratings.rapid} (${delta >= 0 ? "+" : ""}${delta})`;
+  document.getElementById("goStats").innerHTML = `<b>PGN:</b><br>${game.pgn() || "No moves"}`;
+  document.getElementById("gameOverModal").classList.add("open");
+  tg?.sendData?.(JSON.stringify({ action:"game_over", fen:game.fen(), pgn:game.pgn(), moves:game.history().length, ratings }));
+}
+
+</script>
   <style>
     :root {
       --bg: #0e1113;
@@ -145,6 +187,18 @@
       border-radius: 8px; padding: 6px 9px; font-size: 11px; white-space: nowrap; cursor: pointer;
     }
     .nav button.active { background: var(--card); border-color: var(--accent); color: #fff; font-weight: 700; }
+  
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.72);
+      display: none; align-items: center; justify-content: center; z-index: 50; padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 380px; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; text-align: center; box-shadow: 0 18px 40px rgba(0,0,0,0.65);
+    }
+    .modal-card h3 { margin: 0 0 6px; font-size: 18px; color: var(--gold); }
+
   </style>
 </head>
 <body>
@@ -470,11 +524,7 @@ function onSquare(sq) {
     renderBoard();
     if (!game.game_over() && game.turn() === 'b') setTimeout(botMove, 240);
     else if (game.game_over()) {
-      const won = game.in_checkmate() && game.turn() === 'b';
-      ratings.rapid = Math.max(0, ratings.rapid + calcDelta(ratings.rapid, won));
-      ratings.games++;
-      localStorage.setItem("cs_pro_r", JSON.stringify(ratings));
-      tg?.sendData?.(JSON.stringify({ action:"game_over", fen:game.fen(), pgn:game.pgn(), moves:game.history().length, ratings }));
+      handleGameOver();
     }
   } else {
     const p = game.get(sq);
@@ -541,6 +591,41 @@ function filterBots(tier, btn) {
 filterBots("all", document.querySelector("#view-bots .tab-btn"));
 renderRatings();
 renderBoard();
+
+function closeGameOverModal() {
+  document.getElementById("gameOverModal").classList.remove("open");
+}
+function handleGameOver() {
+  const isMate = game.in_checkmate();
+  const won = isMate && game.turn() === 'b';
+  const prev = ratings.rapid;
+  const delta = calcDelta(prev, won);
+  ratings.rapid = Math.max(0, prev + delta);
+  ratings.games++;
+  localStorage.setItem("cs_pro_r", JSON.stringify(ratings));
+  renderRatings();
+  const title = isMate ? (won ? "Checkmate — You Win!" : "Checkmate — You Lost") : "Draw / Game Over";
+  document.getElementById("goTitle").textContent = title;
+  document.getElementById("goSubtitle").textContent = `Moves: ${game.history().length} • Rating: ${prev} → ${ratings.rapid} (${delta >= 0 ? "+" : ""}${delta})`;
+  document.getElementById("goStats").innerHTML = `<b>PGN:</b><br>${game.pgn() || "No moves"}`;
+  document.getElementById("gameOverModal").classList.add("open");
+  tg?.sendData?.(JSON.stringify({ action:"game_over", fen:game.fen(), pgn:game.pgn(), moves:game.history().length, ratings }));
+}
+
 </script>
+
+<div id="gameOverModal" class="modal-backdrop">
+  <div class="modal-card">
+    <h3 id="goTitle">Checkmate!</h3>
+    <p class="muted" id="goSubtitle">Game finished</p>
+    <div id="goStats" class="box" style="text-align:left;margin:10px 0;"></div>
+    <div class="row">
+      <button class="btn sec" onclick="closeGameOverModal();switchSide('moves');">Review</button>
+      <button class="btn" onclick="closeGameOverModal();resetGame();">Rematch</button>
+      <button class="btn sec" onclick="closeGameOverModal();go('home');">Home</button>
+    </div>
+  </div>
+</div>
+
 </body>
 </html>
