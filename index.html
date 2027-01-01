@@ -9,16 +9,17 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
   <style>
     :root {
-      --bg: #111315;
-      --panel: #1a1d21;
-      --card: #22262b;
-      --border: #32383f;
+      --bg: #0e1113;
+      --panel: #171b1e;
+      --card: #1f2428;
+      --border: #2f363c;
       --text: #ffffff;
-      --muted: #a6b0ba;
+      --muted: #a6b2bd;
       --green: #769656;
       --light: #eeeed2;
+      --wood-frame: #5c3a21;
       --accent: #7ea34c;
-      --gold: #e6c15a;
+      --gold: #e5be54;
       --last: rgba(246, 246, 105, 0.45);
       --sel: #facc15;
     }
@@ -29,37 +30,39 @@
       background: var(--bg);
       color: var(--text);
       min-height: 100vh;
-      padding: 8px 8px 74px;
+      padding: 8px 8px 76px;
     }
-    .app { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+    .app { max-width: 1020px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
     .topbar {
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
       background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px;
     }
     .brand { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; }
-    .badge { font-size: 11px; padding: 4px 8px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); color: var(--gold); }
+    .badge { font-size: 11px; padding: 4px 9px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); color: var(--gold); }
     .view { display: none; }
     .view.active { display: block; }
     .card {
       background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px;
     }
     .card h2, .card h3 { margin: 0 0 8px; font-size: 15px; }
+    .muted { color: var(--muted); font-size: 12px; }
     .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
     .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-    @media (max-width: 520px) { .grid-4 { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px) { .grid-4 { grid-template-columns: repeat(2, 1fr); } }
     .tile {
       background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px;
       color: var(--text); text-align: left; cursor: pointer;
     }
-    .tile:hover, .tile.active { border-color: var(--accent); background: #272e24; }
+    .tile:hover, .tile.active { border-color: var(--accent); background: #262e23; }
     .tile strong { display: block; font-size: 13px; }
     .tile small { color: var(--muted); font-size: 11px; }
 
-    /* Online Game / Play Layout */
-    .play-layout { display: grid; grid-template-columns: minmax(290px, 460px) 1fr; gap: 10px; align-items: start; }
-    @media (max-width: 820px) { .play-layout { grid-template-columns: 1fr; } }
+    /* Game Layout */
+    .play-layout { display: grid; grid-template-columns: minmax(300px, 500px) 1fr; gap: 10px; align-items: start; }
+    @media (max-width: 860px) { .play-layout { grid-template-columns: 1fr; } }
     .board-shell {
       background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 8px;
+      perspective: 1100px;
     }
     .player-row {
       display: flex; justify-content: space-between; align-items: center; padding: 5px 4px; font-size: 13px;
@@ -68,11 +71,17 @@
       font-family: monospace; font-size: 15px; font-weight: 800; padding: 4px 10px;
       border-radius: 6px; background: #ffffff; color: #111315;
     }
-    .clock.dark-clk { background: #14171a; color: #fff; border: 1px solid var(--border); }
+    .clock.dark-clk { background: #131619; color: #fff; border: 1px solid var(--border); }
     .board-frame {
       position: relative; width: 100%; aspect-ratio: 1;
       display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr);
       border-radius: 6px; overflow: hidden; border: 2px solid #3c434a;
+      transition: transform 0.35s ease, box-shadow 0.35s ease;
+    }
+    .board-shell.mode-3d .board-frame {
+      transform: rotateX(24deg) scale(0.95);
+      border: 8px solid var(--wood-frame);
+      box-shadow: 0 24px 36px rgba(0, 0, 0, 0.72), inset 0 0 0 2px #8a5a36;
     }
     .sq {
       position: relative; width: 100%; height: 100%;
@@ -85,13 +94,21 @@
     .sq.sel { outline: 3px solid var(--sel); outline-offset: -3px; z-index: 2; }
     .sq.legal::after {
       content: ""; width: 28%; height: 28%; border-radius: 50%;
-      background: rgba(0,0,0,0.28); position: absolute;
+      background: rgba(0, 0, 0, 0.28); position: absolute;
     }
-    .coord-r { position: absolute; top: 2px; left: 3px; font-size: 10px; font-weight: 700; opacity: 0.85; pointer-events: none; }
-    .coord-f { position: absolute; bottom: 1px; right: 3px; font-size: 10px; font-weight: 700; opacity: 0.85; pointer-events: none; }
+    .coord-r { position: absolute; top: 2px; left: 3px; font-size: 10px; font-weight: 700; pointer-events: none; }
+    .coord-f { position: absolute; bottom: 1px; right: 3px; font-size: 10px; font-weight: 700; pointer-events: none; }
     .light .coord-r, .light .coord-f { color: var(--green); }
     .dark .coord-r, .dark .coord-f { color: var(--light); }
-    .piece-img { width: 88%; height: 88%; object-fit: contain; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.32)); }
+    .piece-img {
+      width: 88%; height: 88%; object-fit: contain; pointer-events: none;
+      filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
+      transition: transform 0.25s ease, filter 0.25s ease;
+    }
+    .board-shell.mode-3d .piece-img {
+      transform: translateY(-4px) scale(1.08);
+      filter: drop-shadow(0 10px 6px rgba(0, 0, 0, 0.55));
+    }
 
     .tabs { display: flex; gap: 4px; margin-bottom: 8px; }
     .tab-btn {
@@ -100,7 +117,7 @@
     }
     .tab-btn.active { background: var(--accent); color: #111; border-color: var(--accent); }
     .box {
-      max-height: 170px; overflow-y: auto; background: var(--card); border: 1px solid var(--border);
+      max-height: 185px; overflow-y: auto; background: var(--card); border: 1px solid var(--border);
       border-radius: 8px; padding: 8px; font-size: 12px; line-height: 1.5;
     }
     .row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
@@ -116,6 +133,9 @@
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
     th, td { padding: 7px 6px; border-bottom: 1px solid var(--border); text-align: left; }
     th { color: var(--gold); }
+    .podium { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+    .pod { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px; text-align: center; }
+    .pod.first { border-color: var(--gold); transform: translateY(-4px); }
     .nav {
       position: fixed; bottom: 0; left: 0; right: 0; background: var(--panel);
       border-top: 1px solid var(--border); display: flex; overflow-x: auto; gap: 4px; padding: 6px; z-index: 20;
@@ -131,7 +151,10 @@
 <div class="app">
   <div class="topbar">
     <div class="brand">♞ Chess Society Bot</div>
-    <span class="badge" id="userBadge">You • 800</span>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <button class="btn sec" style="padding:4px 9px;font-size:11px;" id="viewModeBtn" onclick="toggle3D()">2D / 3D</button>
+      <span class="badge" id="userBadge">You • 800</span>
+    </div>
   </div>
 
   <!-- PAGE 1: HOME -->
@@ -140,10 +163,10 @@
       <h2>Chess Society — Play • Improve • Compete</h2>
       <div class="grid-2">
         <button class="tile" onclick="go('online')"><strong>Online Multiplayer</strong><small>Play with friends or live players</small></button>
-        <button class="tile" onclick="go('bots')"><strong>Play vs Bots</strong><small>Beginner to 2500 Grandmaster</small></button>
-        <button class="tile" onclick="go('ratings')"><strong>Your Ratings</strong><small>Track progress across formats</small></button>
-        <button class="tile" onclick="go('leaderboard')"><strong>Global Leaderboard</strong><small>Top players & podium</small></button>
-        <button class="tile" onclick="go('tournaments')"><strong>Tournaments & Events</strong><small>Swiss, Arena, KO</small></button>
+        <button class="tile" onclick="go('bots')"><strong>Play vs Bots</strong><small>Challenge AI from beginner to 2500 GM</small></button>
+        <button class="tile" onclick="go('ratings')"><strong>Your Ratings</strong><small>Track performance & progress</small></button>
+        <button class="tile" onclick="go('leaderboard')"><strong>Global Leaderboard</strong><small>Top players across all time controls</small></button>
+        <button class="tile" onclick="go('tournaments')"><strong>Tournaments & Events</strong><small>Compete, win rewards & climb ranks</small></button>
         <button class="tile" onclick="go('puzzles')"><strong>Chess Puzzles</strong><small>Black/White to move tactics</small></button>
       </div>
       <h3 style="margin-top:12px;">Quick Match</h3>
@@ -153,7 +176,7 @@
         <button class="tile active" onclick="startQuick('10+0')"><strong>Rapid</strong><small>10 min</small></button>
         <button class="tile" onclick="startQuick('30+0')"><strong>Classical</strong><small>30 min</small></button>
       </div>
-      <div class="row"><button class="btn" onclick="go('play')">▶ Find Match / Play</button></div>
+      <div class="row"><button class="btn" onclick="go('play')">▶ Find Match</button></div>
     </div>
   </section>
 
@@ -164,8 +187,8 @@
       <div class="grid-2">
         <button class="tile" onclick="createRoom();go('play')"><strong>Create Private Room</strong><small>Play with a friend (invite link)</small></button>
         <button class="tile" onclick="joinRoomPrompt()"><strong>Join Room</strong><small>Enter Room ID to play</small></button>
-        <button class="tile" onclick="spectateMode()"><strong>Spectate Game</strong><small>Watch live games</small></button>
-        <div class="tile"><strong>Active Games</strong><small style="color:#4ade80;">● LIVE</small></div>
+        <button class="tile" onclick="go('play')"><strong>Spectate Game</strong><small>Watch live games</small></button>
+        <div class="tile"><strong>Active Games</strong><small style="color:#4ade80;">● 12 games live</small></div>
       </div>
       <div class="row">
         <input id="roomInput" placeholder="Room ID (e.g. CH-10245)" />
@@ -179,6 +202,12 @@
   <section id="view-bots" class="view">
     <div class="card">
       <h2>Play vs Bots</h2>
+      <div class="row" style="margin-bottom:8px;">
+        <button class="tab-btn active" onclick="filterBots('all', this)">All Bots</button>
+        <button class="tab-btn" onclick="filterBots('beg', this)">Beginner</button>
+        <button class="tab-btn" onclick="filterBots('int', this)">Intermediate</button>
+        <button class="tab-btn" onclick="filterBots('adv', this)">Advanced+</button>
+      </div>
       <div id="botList" style="display:flex;flex-direction:column;gap:7px;"></div>
     </div>
   </section>
@@ -186,14 +215,14 @@
   <!-- LIVE GAME BOARD -->
   <section id="view-play" class="view">
     <div class="play-layout">
-      <div class="board-shell">
+      <div class="board-shell" id="boardShell">
         <div class="player-row">
-          <span id="topPlayer">👤 Opponent (842)</span>
+          <span id="topPlayer">👤 Aizen_07 (842)</span>
           <span class="clock dark-clk" id="topClock">09:48</span>
         </div>
         <div id="board" class="board-frame"></div>
         <div class="player-row">
-          <span id="botPlayer">👤 You (800)</span>
+          <span id="botPlayer">👤 RookMaster (800)</span>
           <span class="clock" id="botClock">09:56</span>
         </div>
         <div class="row">
@@ -213,10 +242,10 @@
         </div>
         <div id="sideMoves" class="box">No moves yet.</div>
         <div id="sideChat" style="display:none;">
-          <div id="chatLog" class="box">Opponent: gl hf</div>
+          <div id="chatLog" class="box"><b>Aizen_07:</b> gl hf<br><b>RookMaster:</b> you too!</div>
           <div class="row">
             <input id="chatInput" placeholder="Type a message..." />
-            <button class="btn" style="flex:0 0 64px;" onclick="sendChat()">Send</button>
+            <button class="btn" style="flex:0 0 68px;" onclick="sendChat()">Send</button>
           </div>
         </div>
         <div id="sideInfo" class="box" style="display:none;"></div>
@@ -229,7 +258,7 @@
     </div>
   </section>
 
-  <!-- PAGE 4: RATINGS & TIERS -->
+  <!-- PAGE 4: YOUR RATINGS & TIERS -->
   <section id="view-ratings" class="view">
     <div class="card">
       <h2>Your Ratings</h2>
@@ -258,12 +287,15 @@
   <section id="view-leaderboard" class="view">
     <div class="card">
       <h2>Global Leaderboard</h2>
+      <div class="podium">
+        <div class="pod"><strong>@TacticKing</strong><div class="muted">2180 • #2</div></div>
+        <div class="pod first"><strong>@GrandMasterX</strong><div class="muted">2420 • #1</div></div>
+        <div class="pod"><strong>@SilentBishop</strong><div class="muted">2145 • #3</div></div>
+      </div>
       <table>
         <tr><th>#</th><th>Player</th><th>Rating</th><th>Games</th></tr>
-        <tr><td>1</td><td>@GrandMasterX</td><td>2420</td><td>312</td></tr>
-        <tr><td>2</td><td>@TacticKing</td><td>2180</td><td>198</td></tr>
-        <tr><td>3</td><td>@SilentBishop</td><td>2145</td><td>184</td></tr>
-        <tr><td>4</td><td>You</td><td id="lbMyRating">800</td><td id="lbMyGames">0</td></tr>
+        <tr><td>4</td><td>@EndgamePro</td><td>2101</td><td>176</td></tr>
+        <tr><td>5</td><td>You</td><td id="lbMyRating">800</td><td id="lbMyGames">0</td></tr>
       </table>
     </div>
   </section>
@@ -278,17 +310,17 @@
     </div>
   </section>
 
-  <!-- PUZZLES -->
+  <!-- PAGE 8: PUZZLES -->
   <section id="view-puzzles" class="view">
     <div class="card">
       <h2>Puzzles — Black to Move</h2>
-      <p style="font-size:12px;color:var(--muted);margin:0 0 8px;">There's a way to end this with checkmate.</p>
-      <div class="board-shell" style="max-width:420px;margin:0 auto;">
+      <p class="muted">There's a way to end this with checkmate.</p>
+      <div class="board-shell" style="max-width:440px;margin:0 auto;">
         <div id="puzzleBoard" class="board-frame"></div>
         <div class="row">
-          <button class="btn sec" onclick="alert('Hint: Look for a Queen check near the White king!')">💡 Hint</button>
-          <button class="btn sec" onclick="loadPuzzle()">↺ Reset</button>
-          <button class="btn" onclick="go('play')">Play Live</button>
+          <button class="btn sec" onclick="alert('Hint: Look for a forcing Queen check or back-rank mate!')">💡 Hint</button>
+          <button class="btn sec" onclick="puzzleStep(-1)">&lt; Back</button>
+          <button class="btn sec" onclick="puzzleStep(1)">Forward &gt;</button>
         </div>
       </div>
     </div>
@@ -297,13 +329,13 @@
 
 <div class="nav">
   <button class="active" onclick="go('home')">Home</button>
-  <button onclick="go('play')">Play</button>
-  <button onclick="go('bots')">Bots</button>
   <button onclick="go('online')">Online</button>
-  <button onclick="go('puzzles')">Puzzles</button>
+  <button onclick="go('bots')">Bots</button>
+  <button onclick="go('play')">Play</button>
   <button onclick="go('ratings')">Ratings</button>
   <button onclick="go('leaderboard')">Top</button>
   <button onclick="go('tournaments')">Events</button>
+  <button onclick="go('puzzles')">Puzzles</button>
 </div>
 
 <script>
@@ -313,21 +345,22 @@ const tg = window.Telegram?.WebApp;
 tg?.ready(); tg?.expand();
 
 const BOTS = [
-  { name:"PawnStarter", level:"Beginner • Friendly", rating:450 },
-  { name:"WoodPusher", level:"Easy • Balanced", rating:750 },
-  { name:"KnightForker", level:"Intermediate • Tactical", rating:1100 },
-  { name:"CastleGuard", level:"Advanced • Solid", rating:1450 },
-  { name:"RookStorm", level:"Expert • Aggressive", rating:1800 },
-  { name:"MaestroAI", level:"Master • Strategic", rating:2150 },
-  { name:"GrandApex", level:"Grandmaster • Stockfish-style", rating:2500 }
+  { name:"PawnStarter", level:"Beginner • Friendly", rating:450, tier:"beg" },
+  { name:"WoodPusher", level:"Easy • Balanced", rating:750, tier:"beg" },
+  { name:"KnightForker", level:"Intermediate • Tactical", rating:1100, tier:"int" },
+  { name:"CastleGuard", level:"Advanced • Solid", rating:1450, tier:"adv" },
+  { name:"RookStorm", level:"Expert • Aggressive", rating:1800, tier:"adv" },
+  { name:"MaestroAI", level:"Master • Strategic", rating:2150, tier:"adv" },
+  { name:"GrandApex", level:"Grandmaster • Stockfish-style", rating:2500, tier:"adv" }
 ];
 const files = ['a','b','c','d','e','f','g','h'];
 const game = new Chess();
-let puzzleGame = new Chess("1q6/8/8/p3p3/4P3/1K1P4/PPP5/1k1Q4 b - - 0 1");
-let selected = null, legal = [], lastMove = null, flipped = false, soundOn = true;
+let puzzleFen = "1q6/8/8/p3p3/4P3/1K1P4/PPP5/1k1Q4 b - - 0 1";
+let puzzleGame = new Chess(puzzleFen);
+let selected = null, legal = [], lastMove = null, flipped = false, soundOn = true, is3D = false;
 let ratings = JSON.parse(localStorage.getItem("cs_pro_r") || '{"bullet":842,"blitz":780,"rapid":800,"classical":800,"games":0}');
 
-/* Web Audio Sound Effects (Move / Capture / Check / Checkmate) */
+/* Web Audio Sound Effects */
 let audioCtx;
 function beep(freq, dur, type="sine", vol=0.14) {
   if (!soundOn) return;
@@ -350,21 +383,30 @@ function toggleSound() {
   soundOn = !soundOn;
   document.getElementById("sndBtn").textContent = soundOn ? "🔊 Sound: ON" : "🔇 Sound: OFF";
 }
+function toggle3D() {
+  is3D = !is3D;
+  document.getElementById("boardShell").classList.toggle("mode-3d", is3D);
+  document.getElementById("viewModeBtn").textContent = is3D ? "3D ON" : "2D / 3D";
+}
+
+function calcDelta(rating, won) {
+  let d = rating < 800 ? 100 : rating < 1000 ? (Math.random() < 0.5 ? 9 : 10) : rating < 1600 ? 8 : 4;
+  return won ? d : -d;
+}
 
 function go(id) {
   document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
   document.getElementById("view-" + id).classList.add("active");
   document.querySelectorAll(".nav button").forEach(b => b.classList.toggle("active", b.getAttribute("onclick").includes(`'${id}'`)));
-  if (id === "puzzles") loadPuzzle();
+  if (id === "puzzles") renderBoardTo("puzzleBoard", puzzleGame, false);
   if (id === "ratings") renderRatings();
   if (id === "play") renderBoard();
 }
 
 function startQuick(tc) {
-  document.getElementById("sideInfo").textContent = `Time Control: ${tc}`;
+  document.getElementById("sideInfo").textContent = `Quick Match: ${tc}`;
   go("play");
 }
-
 function switchSide(tab) {
   document.getElementById("sideMoves").style.display = tab === "moves" ? "block" : "none";
   document.getElementById("sideChat").style.display = tab === "chat" ? "block" : "none";
@@ -373,7 +415,6 @@ function switchSide(tab) {
   document.getElementById("tabChat").classList.toggle("active", tab === "chat");
   document.getElementById("tabInfo").classList.toggle("active", tab === "info");
 }
-
 function sendChat() {
   const inp = document.getElementById("chatInput");
   const txt = inp.value.trim();
@@ -406,24 +447,18 @@ function renderBoardTo(targetId, g, interactive=true) {
     el.appendChild(cell);
   }
 }
-
 function renderBoard() {
   renderBoardTo("board", game, true);
   const hist = game.history();
-  let rows = [];
+  const rows = [];
   for (let i=0; i<hist.length; i+=2) rows.push(`${(i/2)+1}. ${hist[i]}   ${hist[i+1] || "..."}`);
   document.getElementById("sideMoves").innerHTML = rows.length ? rows.join("<br>") : "No moves yet.";
-  document.getElementById("sideInfo").textContent = `Turn: ${game.turn()==='w'?'White':'Black'} • Moves: ${hist.length} • ${game.in_checkmate()?'Checkmate':game.in_check()?'Check!':'Active'}`;
+  document.getElementById("sideInfo").textContent = `Turn: ${game.turn()==='w'?'White':'Black'} • Moves: ${hist.length}`;
 }
-
 function onSquare(sq) {
   if (!selected) {
     const p = game.get(sq);
-    if (p && p.color === game.turn()) {
-      selected = sq;
-      legal = game.moves({ square:sq, verbose:true }).map(m=>m.to);
-      renderBoard();
-    }
+    if (p && p.color === game.turn()) { selected = sq; legal = game.moves({ square:sq, verbose:true }).map(m=>m.to); renderBoard(); }
     return;
   }
   if (selected === sq) { selected = null; legal = []; renderBoard(); return; }
@@ -433,11 +468,13 @@ function onSquare(sq) {
     lastMove = { from:mv.from, to:mv.to };
     playMoveSound(mv);
     renderBoard();
-    if (!game.game_over() && game.turn() === 'b') setTimeout(botMove, 260);
+    if (!game.game_over() && game.turn() === 'b') setTimeout(botMove, 240);
     else if (game.game_over()) {
+      const won = game.in_checkmate() && game.turn() === 'b';
+      ratings.rapid = Math.max(0, ratings.rapid + calcDelta(ratings.rapid, won));
       ratings.games++;
       localStorage.setItem("cs_pro_r", JSON.stringify(ratings));
-      tg?.sendData?.(JSON.stringify({ action:"game_over", fen:game.fen(), pgn:game.pgn(), moves:game.history().length }));
+      tg?.sendData?.(JSON.stringify({ action:"game_over", fen:game.fen(), pgn:game.pgn(), moves:game.history().length, ratings }));
     }
   } else {
     const p = game.get(sq);
@@ -445,7 +482,6 @@ function onSquare(sq) {
     renderBoard();
   }
 }
-
 function botMove() {
   const moves = game.moves({ verbose:true });
   if (!moves.length) return;
@@ -454,16 +490,21 @@ function botMove() {
   playMoveSound(mv);
   renderBoard();
 }
-
 function runAnalysis() {
   const hist = game.history({ verbose:true });
   if (!hist.length) { alert("Play some moves first!"); return; }
   const tags = ["Brilliant","Tricky","Good","Best","Blunder","Miss","Mistake","Great"];
-  const lines = hist.map((m,i) => `${i+1}. ${m.san} — ${m.san.includes("#")?"Brilliant":(m.captured?"Tricky":tags[i%tags.length])}`);
-  document.getElementById("sideMoves").innerHTML = "<b>Game Review:</b><br>" + lines.join("<br>");
+  document.getElementById("sideMoves").innerHTML = "<b>Game Review:</b><br>" + hist.map((m,i)=>`${i+1}. ${m.san} — ${m.san.includes("#")?"Brilliant":(m.captured?"Tricky":tags[i%tags.length])}`).join("<br>");
   switchSide("moves");
 }
-
+function puzzleStep(dir) {
+  if (dir < 0) puzzleGame = new Chess(puzzleFen);
+  else {
+    const ms = puzzleGame.moves({ verbose:true });
+    if (ms.length) puzzleGame.move(ms[0]);
+  }
+  renderBoardTo("puzzleBoard", puzzleGame, false);
+}
 function undoMove() { game.undo(); game.undo(); selected=null; legal=[]; renderBoard(); }
 function flipBoard() { flipped = !flipped; renderBoard(); }
 function resetGame() { game.reset(); selected=null; legal=[]; lastMove=null; renderBoard(); }
@@ -474,16 +515,11 @@ function createRoom() {
   copyInvite();
 }
 function joinRoomPrompt() { const r = prompt("Enter Room ID:"); if (r) go("play"); }
-function spectateMode() { alert("Spectator mode ready."); go("play"); }
 function copyInvite() {
   const id = (document.getElementById("roomInput").value || "CH-10245").replace(/[^A-Z0-9]/gi,"");
   const url = `https://t.me/${BOT_USERNAME}?start=game_${id}`;
   navigator.clipboard?.writeText(url);
   alert("Link copied:\n" + url);
-}
-function loadPuzzle() {
-  puzzleGame = new Chess("r2q1rk1/pp3ppp/3p4/4p3/4P3/1K1P4/PPP5/8 b - - 0 1");
-  renderBoardTo("puzzleBoard", puzzleGame, false);
 }
 function renderRatings() {
   document.getElementById("ratingCards").innerHTML = ["bullet","blitz","rapid","classical"].map(c =>
@@ -491,14 +527,18 @@ function renderRatings() {
   ).join("");
   document.getElementById("lbMyRating").textContent = ratings.rapid;
   document.getElementById("lbMyGames").textContent = ratings.games;
+  document.getElementById("userBadge").textContent = `You • ${ratings.rapid}`;
 }
-function renderBots() {
-  document.getElementById("botList").innerHTML = BOTS.map(b =>
+function filterBots(tier, btn) {
+  document.querySelectorAll("#view-bots .tab-btn").forEach(b=>b.classList.remove("active"));
+  btn?.classList.add("active");
+  const list = tier === "all" ? BOTS : BOTS.filter(b => b.tier === tier);
+  document.getElementById("botList").innerHTML = list.map(b =>
     `<button class="tile" onclick="document.getElementById('topPlayer').textContent='🤖 ${b.name} (${b.rating})';resetGame();go('play');"><strong>${b.name} — ${b.rating}</strong><small>${b.level}</small></button>`
   ).join("");
 }
 
-renderBots();
+filterBots("all", document.querySelector("#view-bots .tab-btn"));
 renderRatings();
 renderBoard();
 </script>
